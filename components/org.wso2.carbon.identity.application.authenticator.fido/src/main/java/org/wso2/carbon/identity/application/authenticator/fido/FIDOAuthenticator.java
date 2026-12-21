@@ -228,9 +228,13 @@ public class FIDOAuthenticator extends AbstractApplicationAuthenticator
                 return AuthenticatorFlowStatus.INCOMPLETE;
             }
             if (enrolledPasskeysExist) {
-                // If the user have already enrolled passkeys and if the user initiated a passkey enrollment request,
-                // then inform the user that passkeys already exist and disregard the enrollment request.
                 if (isPasskeyCreationConsentReceived(context)) {
+                    // The user already has enrolled passkeys but requested a new one, e.g. because a passkey was
+                    // deleted from their device.
+                    if (isPasskeyReEnrollmentAllowed(request, context, enablePasskeyProgressiveEnrollment)) {
+                        return handlePasskeyReEnrollment(request, response, context, authenticatedUser);
+                    }
+                    // Otherwise inform the user that passkeys already exist and disregard the enrollment request.
                     redirectToPasskeysExistenceStatusPage(response, context, true);
                     return AuthenticatorFlowStatus.INCOMPLETE;
                 }
@@ -325,6 +329,64 @@ public class FIDOAuthenticator extends AbstractApplicationAuthenticator
         }
         initiatePasskeyEnrollmentRequest(request, response, context);
         return AuthenticatorFlowStatus.INCOMPLETE;
+    }
+
+    private AuthenticatorFlowStatus handlePasskeyReEnrollment(HttpServletRequest request,
+                                                              HttpServletResponse response,
+                                                              AuthenticationContext context,
+                                                              AuthenticatedUser authenticatedUser)
+            throws AuthenticationFailedException {
+
+        // A new passkey can only be bound to an account after the user has been authenticated, not just identified.
+        if (FrameworkUtils.isPreviousIdPAuthenticationFlowHandler(context)) {
+            if (log.isDebugEnabled()) {
+                log.debug("Passkey re-enrollment requested by user: " +
+                        getMaskedUsername(authenticatedUser.getUserName()) + " who is only identified. " +
+                        "The user must be authenticated by an earlier step before enrolling a new passkey.");
+            }
+            persistUsername(context, authenticatedUser.getUserName());
+            context.setProperty(IS_PASSKEY_CREATION_CONSENT_RECEIVED, true);
+            return AuthenticatorFlowStatus.FAIL_COMPLETED;
+        }
+        if (log.isDebugEnabled()) {
+            log.debug("Starting passkey re-enrollment for user: " +
+                    getMaskedUsername(authenticatedUser.getUserName()) + " who already has enrolled passkeys.");
+        }
+        try {
+            return handlePasskeyEnrollmentScenarios(request, response, context);
+        } catch (AuthenticationFailedException e) {
+            // The re-enrollment attempt ended without a new passkey (cancelled or failed), so the consent is used up.
+            // A later passkey step in this login signs in, unless the user asks to create a passkey again.
+            context.setProperty(IS_PASSKEY_CREATION_CONSENT_RECEIVED, false);
+            throw e;
+        }
+    }
+
+    private boolean isPasskeyReEnrollmentAllowed(HttpServletRequest request, AuthenticationContext context,
+                                                 boolean enablePasskeyProgressiveEnrollment)
+            throws AuthenticationFailedException {
+
+        if (!enablePasskeyProgressiveEnrollment) {
+            if (log.isDebugEnabled()) {
+                log.debug("Passkey re-enrollment is not allowed as passkey progressive enrollment is disabled.");
+            }
+            return false;
+        }
+        if (!isPasskeyReEnrollmentEnabled(context.getTenantDomain())) {
+            if (log.isDebugEnabled()) {
+                log.debug("Passkey re-enrollment is disabled for tenant: " + context.getTenantDomain());
+            }
+            return false;
+        }
+        // App-native doesn't support passkey enrollment.
+        // TODO: This need to be updated once the app-native supports progressive passkey enrollment.
+        if (isAPIBasedAuthRequest(request)) {
+            if (log.isDebugEnabled()) {
+                log.debug("Passkey re-enrollment is not supported for API based authentication requests.");
+            }
+            return false;
+        }
+        return true;
     }
 
     private void redirectToFIDOIdentifierFirstPage(HttpServletResponse response, AuthenticationContext context)
@@ -1199,6 +1261,16 @@ public class FIDOAuthenticator extends AbstractApplicationAuthenticator
             return Boolean.parseBoolean(
                     FIDOUtil.getFIDOAuthenticatorConfig(ConnectorConfig.ENABLE_PASSKEY_PROGRESSIVE_ENROLLMENT,
                             tenantDomain));
+        } catch (FIDOAuthenticatorServerException exception) {
+            throw new AuthenticationFailedException("Error occurred while getting the authenticator configuration");
+        }
+    }
+
+    private boolean isPasskeyReEnrollmentEnabled(String tenantDomain) throws AuthenticationFailedException {
+
+        try {
+            return Boolean.parseBoolean(
+                    FIDOUtil.getFIDOAuthenticatorConfig(ConnectorConfig.ENABLE_PASSKEY_RE_ENROLLMENT, tenantDomain));
         } catch (FIDOAuthenticatorServerException exception) {
             throw new AuthenticationFailedException("Error occurred while getting the authenticator configuration");
         }

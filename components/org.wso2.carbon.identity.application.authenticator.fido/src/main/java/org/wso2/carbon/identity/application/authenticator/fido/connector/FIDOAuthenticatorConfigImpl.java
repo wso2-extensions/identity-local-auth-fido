@@ -72,6 +72,8 @@ public class FIDOAuthenticatorConfigImpl implements IdentityConnectorConfig {
                 "Enable usernameless authentication");
         nameMapping.put(FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_PASSKEY_PROGRESSIVE_ENROLLMENT,
                 "Enable passkey progressive enrollment");
+        nameMapping.put(FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_PASSKEY_RE_ENROLLMENT,
+                "Enable passkey re-enrollment");
         return nameMapping;
     }
 
@@ -83,6 +85,10 @@ public class FIDOAuthenticatorConfigImpl implements IdentityConnectorConfig {
                 "Allow users to login without a username");
         descriptionMapping.put(FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_PASSKEY_PROGRESSIVE_ENROLLMENT,
                 "Allow users to enroll a passkey progressively during the login flow");
+        descriptionMapping.put(FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_PASSKEY_RE_ENROLLMENT,
+                "Allow users who already have passkeys to enroll a new passkey during login when their existing " +
+                        "passkey is not available on the device they are using, for example after it was deleted. " +
+                        "Requires passkey progressive enrollment.");
         return descriptionMapping;
     }
 
@@ -92,6 +98,7 @@ public class FIDOAuthenticatorConfigImpl implements IdentityConnectorConfig {
         List<String> properties = new ArrayList<>();
         properties.add(FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_USERNAMELESS_AUTHENTICATION);
         properties.add(FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_PASSKEY_PROGRESSIVE_ENROLLMENT);
+        properties.add(FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_PASSKEY_RE_ENROLLMENT);
         return properties.toArray(new String[0]);
     }
 
@@ -100,11 +107,14 @@ public class FIDOAuthenticatorConfigImpl implements IdentityConnectorConfig {
 
         String enableUsernamelessAuthentication = "true";
         String enablePasskeyProgressiveEnrollment = "false";
+        String enablePasskeyReEnrollment = "false";
 
         String enableUsernamelessAuthenticationProperty =
                 IdentityUtil.getProperty(FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_USERNAMELESS_AUTHENTICATION);
         String enablePasskeyProgressiveEnrollmentProperty = IdentityUtil.getProperty(
                 FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_PASSKEY_PROGRESSIVE_ENROLLMENT);
+        String enablePasskeyReEnrollmentProperty = IdentityUtil.getProperty(
+                FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_PASSKEY_RE_ENROLLMENT);
 
         if (StringUtils.isNotBlank(enableUsernamelessAuthenticationProperty)) {
             enableUsernamelessAuthentication = enableUsernamelessAuthenticationProperty;
@@ -112,12 +122,17 @@ public class FIDOAuthenticatorConfigImpl implements IdentityConnectorConfig {
         if (StringUtils.isNotBlank(enablePasskeyProgressiveEnrollmentProperty)) {
             enablePasskeyProgressiveEnrollment = enablePasskeyProgressiveEnrollmentProperty;
         }
+        if (StringUtils.isNotBlank(enablePasskeyReEnrollmentProperty)) {
+            enablePasskeyReEnrollment = enablePasskeyReEnrollmentProperty;
+        }
 
         Map<String, String> defaultProperties = new HashMap<>();
         defaultProperties.put(FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_USERNAMELESS_AUTHENTICATION,
                 enableUsernamelessAuthentication);
         defaultProperties.put(FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_PASSKEY_PROGRESSIVE_ENROLLMENT,
                 enablePasskeyProgressiveEnrollment);
+        defaultProperties.put(FIDOAuthenticatorConstants.ConnectorConfig.ENABLE_PASSKEY_RE_ENROLLMENT,
+                enablePasskeyReEnrollment);
 
         Properties properties = new Properties();
         properties.putAll(defaultProperties);
