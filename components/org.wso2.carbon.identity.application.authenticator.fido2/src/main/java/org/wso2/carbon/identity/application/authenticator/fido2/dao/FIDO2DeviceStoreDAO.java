@@ -266,7 +266,14 @@ public class FIDO2DeviceStoreDAO implements CredentialRepository {
         if (log.isDebugEnabled()) {
             log.debug("addRegistrationByUsername inputs {username: " + username +  "}");
         }
-        User user = User.getUserFromUserName(username);
+        /*
+        Get the user object from a thread local property since the available username is not fully qualified to
+        rebuild the user object properly.
+        */
+        User user = (User) IdentityUtil.threadLocalProperties.get().get(FIDO2AuthenticatorConstants.FIDO2_USER);
+        if (user == null) {
+            user = User.getUserFromUserName(username);
+        }
         Connection connection = IdentityDatabaseUtil.getDBConnection();
         PreparedStatement preparedStatement = null;
 

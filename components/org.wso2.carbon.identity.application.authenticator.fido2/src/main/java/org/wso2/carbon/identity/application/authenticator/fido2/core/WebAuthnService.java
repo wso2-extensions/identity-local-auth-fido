@@ -334,7 +334,14 @@ public class WebAuthnService {
                         .response(response.getCredential()).build()
                 );
 
-                addRegistration(publicKeyCredentialCreationOptions, response, registration);
+                try {
+                    /* Persist against the authenticated user. The UserIdentity name in the creation options holds
+                    only the bare username, which would resolve to the super tenant / primary user store. */
+                    IdentityUtil.threadLocalProperties.get().put(FIDO2_USER, user);
+                    addRegistration(publicKeyCredentialCreationOptions, response, registration);
+                } finally {
+                    IdentityUtil.threadLocalProperties.get().remove(FIDO2_USER);
+                }
 
                 Either.right(
                         new SuccessfulRegistrationResult(publicKeyCredentialCreationOptions, response, registration
